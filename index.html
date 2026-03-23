@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Order Glass — The Smashing Glass Company</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:#F0F4F9;font-family:'Plus Jakarta Sans',sans-serif;color:#1A2638}
+input,select,button{font-family:'Plus Jakarta Sans',sans-serif}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:#e8eef6}
+::-webkit-scrollbar-thumb{background:#b0c4d8;border-radius:3px}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none}
+select option{background:#fff}
+.card{background:#fff;border-radius:12px;border:1.5px solid #D8E4F0;box-shadow:0 1px 4px rgba(27,56,114,0.06);transition:all 0.15s}
+.card:hover{border-color:#2A4FA0;box-shadow:0 2px 12px rgba(27,56,114,0.12)}
+.card.sel{border-color:#1B3872;background:#EFF5FF;box-shadow:0 4px 16px rgba(27,56,114,0.15)}
+.inp{background:#FAFCFF;border:1.5px solid #D8E4F0;border-radius:8px;padding:10px 13px;color:#1A2638;font-size:15px;outline:none;width:100%;transition:border-color 0.15s}
+.inp:focus{border-color:#2A4FA0}
+.sel-wrap{position:relative}
+.sel-wrap::after{content:"▾";position:absolute;right:13px;top:50%;transform:translateY(-50%);pointer-events:none;color:#5A6E87;font-size:13px}
+.inp-sel{background:#FAFCFF;border:1.5px solid #D8E4F0;border-radius:8px;padding:10px 13px;color:#1A2638;font-size:15px;outline:none;width:100%;cursor:pointer;appearance:none;transition:border-color 0.15s}
+.inp-sel:focus{border-color:#2A4FA0}
+.btn-pri{background:#1B3872;color:#fff;border:none;border-radius:8px;padding:13px 20px;font-size:14px;font-weight:700;cursor:pointer;transition:all 0.18s;box-shadow:0 2px 8px rgba(27,56,114,0.25)}
+.btn-pri:hover{background:#2A4FA0}
+.btn-pri:disabled{background:#D8E4F0;color:#8FA3BC;cursor:not-allowed;box-shadow:none}
+.btn-sec{background:#fff;color:#5A6E87;border:1.5px solid #D8E4F0;border-radius:8px;padding:13px 20px;font-size:14px;font-weight:700;cursor:pointer;transition:all 0.15s}
+.btn-sec:hover{background:#F0F4F9}
+.lbl{font-size:11px;font-weight:700;color:#5A6E87;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:5px}
+.info{background:#EBF2FB;border:1px solid #5B9EC9;border-radius:8px;padding:10px 14px;font-size:12.5px;color:#1B3872;margin-bottom:12px;display:flex;gap:8px}
+.warn{background:#FEF3EC;border:1px solid #FF6B1A;border-radius:8px;padding:10px 14px;font-size:12.5px;color:#B84005;margin-bottom:12px;display:flex;gap:8px}
+.fg{background:#fff;border-radius:12px;border:1px solid #D8E4F0;box-shadow:0 1px 4px rgba(27,56,114,0.06);padding:18px 20px;margin-bottom:12px}
+.fg-title{font-size:14px;font-weight:700;color:#1A2638;margin-bottom:4px}
+.fg-hint{font-size:12px;color:#5A6E87;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState} = React;
+
+// ── Config ──────────────────────────────────────────
+const ADMIN_EMAIL = "jessica@tsgc.co.uk";
+const CFG = {
+  company:"The Smashing Glass Company",
+  phone:"01159 007 100",
+  address:"Glaisdale Drive, Nottingham, NG8 4GY"
+};
+
+// ── Pricing ─────────────────────────────────────────
+const VAT = 0.20;
+const RATES = {
+  glazing:{single:22,double:62,triple:108},
+  spec:{float:0,softcoat:14,toughened:18,laminated:24,pattern:8},
+  gas:{air:0,argon:9,krypton:20},
+  spacer:{aluminium:0,warmEdge:5,stainlessSteel:9,composite:12},
+  bar:28,min:40
+};
+const DISC=[{min:20,pct:15},{min:10,pct:10},{min:5,pct:5}];
+
+function price(o,qty){
+  const{w,h,glazing,spec,gas,spacer,barsH,barsV,shape}=o;
+  if(!glazing||!w)return null;
+  const isC=shape==="circle";
+  const wn=Number(w),hn=isC?Number(w):Number(h);
+  if(isNaN(wn)||wn<200)return null;
+  if(!isC&&(isNaN(hn)||hn<200))return null;
+  const sqm=(wn/1000)*(hn/1000);
+  const multi=glazing!=="single";
+  const rate=(RATES.glazing[glazing]||0)+(RATES.spec[spec]||0)+(multi?(RATES.gas[gas]||0)+(RATES.spacer[spacer]||0):0);
+  const bars=(Number(barsH)+Number(barsV))*RATES.bar;
+  const unitEx=Math.max(sqm*rate,RATES.min)+bars;
+  const subEx=unitEx*qty;
+  const disc=DISC.find(t=>qty>=t.min)?.pct??0;
+  const saveEx=subEx*disc/100;
+  const totEx=subEx-saveEx;
+  const vat=totEx*VAT;
+  return{sqm:sqm.toFixed(3),unitEx,unitInc:unitEx*1.2,subEx,disc,saveEx,totEx,vat,totInc:totEx+vat};
+}
+const gbp=v=>`£${Number(v).toFixed(2)}`;
+
+// ── Measurement Diagrams ─────────────────────────────
+function Diagram({shape,w,h}){
+  const wL=w?`${w}mm`:"Width";
+  const hL=h?`${h}mm`:"Height";
+  const dL=w?`${w}mm`:"Ø Diameter";
+  const O="#E8560A", N="#1B3872", G="#A8C8E8", GD="#5B9EC9", M="#8FA3BC";
+
+  if(!shape||shape==="rect")return(
+    <svg viewBox="0 0 200 210" width="190" height="200">
+      <defs>
+        <linearGradient id="gr" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={G} stopOpacity="0.55"/>
+          <stop offset="100%" stopColor={GD} stopOpacity="0.2"/>
+        </linearGradient>
+        <marker id="oe" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill={O}/></marker>
+        <marker id="os" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill={O}/></marker>
+        <marker id="ne" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill={N}/></marker>
+        <marker id="ns" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill={N}/></marker>
+      </defs>
+      <rect x="28" y="12" width="130" height="160" rx="3" fill="none" stroke={N} strokeWidth="3"/>
+      <rect x="34" y="18" width="118" height="148" rx="1" fill="url(#gr)"/>
+      <line x1="28" y1="185" x2="158" y2="185" stroke={O} strokeWidth="1.5" markerEnd="url(#oe)" markerStart="url(#os)"/>
+      <line x1="28" y1="176" x2="28" y2="194" stroke={O} strokeWidth="1"/>
+      <line x1="158" y1="176" x2="158" y2="194" stroke={O} strokeWidth="1"/>
+      <text x="93" y="200" textAnchor="middle" fill={O} fontSize="11" fontFamily="Plus Jakarta Sans" fontWeight="700">{wL}</text>
+      <line x1="174" y1="12" x2="174" y2="172" stroke={N} strokeWidth="1.5" markerEnd="url(#ne)" markerStart="url(#ns)"/>
+      <line x1="165" y1="12" x2="183" y2="12" stroke={N} strokeWidth="1"/>
+      <line x1="165" y1="172" x2="183" y2="172" stroke={N} strokeWidth="1"/>
+      <text x="93" y="8" textAnchor="middle" fill={M} fontSize="8" fontFamily="Plus Jakarta Sans">Measure glass, not the frame</text>
+      <text x="190" y="92" textAnchor="middle" fill={N} fontSize="11" fontFamily="Plus Jakarta Sans" fontWeight="700" transform="rotate(90,190,92)">{hL}</text>
+    </svg>
+  );
+
+  if(shape==="arched")return(
+    <svg viewBox="0 0 200 215" width="190" height="205">
+      <defs>
+        <linearGradient id="ga" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={G} stopOpacity="0.55"/>
+          <stop offset="100%" stopColor={GD} stopOpacity="0.2"/>
+        </linearGradient>
+        <marker id="oea" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill={O}/></marker>
+        <marker id="osa" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill={O}/></marker>
+        <marker id="nea" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill={N}/></marker>
+        <marker id="nsa" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill={N}/></marker>
+      </defs>
+      <path d="M22,168 L22,75 Q22,8 97,8 Q172,8 172,75 L172,168 Z" fill="none" stroke={N} strokeWidth="3"/>
+      <path d="M28,168 L28,75 Q28,15 97,15 Q166,15 166,75 L166,168 Z" fill="url(#ga)"/>
+      <line x1="22" y1="185" x2="172" y2="185" stroke={O} strokeWidth="1.5" markerEnd="url(#oea)" markerStart="url(#osa)"/>
+      <line x1="22" y1="176" x2="22" y2="194" stroke={O} strokeWidth="1"/>
+      <line x1="172" y1="176" x2="172" y2="194" stroke={O} strokeWidth="1"/>
+      <text x="97" y="205" textAnchor="middle" fill={O} fontSize="11" fontFamily="Plus Jakarta Sans" fontWeight="700">{wL}</text>
+      <line x1="186" y1="8" x2="186" y2="168" stroke={N} strokeWidth="1.5" markerEnd="url(#nea)" markerStart="url(#nsa)"/>
+      <line x1="177" y1="8" x2="195" y2="8" stroke={N} strokeWidth="1"/>
+      <line x1="177" y1="168" x2="195" y2="168" stroke={N} strokeWidth="1"/>
+      <text x="190" y="88" textAnchor="middle" fill={N} fontSize="11" fontFamily="Plus Jakarta Sans" fontWeight="700" transform="rotate(90,198,88)">{hL}</text>
+      <text x="97" y="4" textAnchor="middle" fill={M} fontSize="8" fontFamily="Plus Jakarta Sans">Include full arch in height</text>
+    </svg>
+  );
+
+  if(shape==="circle")return(
+    <svg viewBox="0 0 200 200" width="190" height="190">
+      <defs>
+        <linearGradient id="gc" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={G} stopOpacity="0.55"/>
+          <stop offset="100%" stopColor={GD} stopOpacity="0.2"/>
+        </linearGradient>
+        <marker id="oec" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill={O}/></marker>
+        <marker id="osc" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill={O}/></marker>
+      </defs>
+      <circle cx="100" cy="100" r="78" fill="none" stroke={N} strokeWidth="3"/>
+      <circle cx="100" cy="100" r="72" fill="url(#gc)"/>
+      <line x1="22" y1="100" x2="178" y2="100" stroke={O} strokeWidth="1.5" strokeDasharray="5 3" markerEnd="url(#oec)" markerStart="url(#osc)"/>
+      <text x="100" y="118" textAnchor="middle" fill={O} fontSize="11" fontFamily="Plus Jakarta Sans" fontWeight="700">{dL}</text>
+      <text x="100" y="190" textAnchor="middle" fill={M} fontSize="8" fontFamily="Plus Jakarta Sans">One measurement only — full diameter</text>
+    </svg>
+  );
+
+  if(shape==="triangle")return(
+    <svg viewBox="0 0 200 205" width="190" height="195">
+      <defs>
+        <linearGradient id="gt" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={G} stopOpacity="0.4"/>
+          <stop offset="100%" stopColor={GD} stopOpacity="0.15"/>
+        </linearGradient>
+        <marker id="oet" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill={O}/></marker>
+        <marker id="ost" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill={O}/></marker>
+        <marker id="net" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill={N}/></marker>
+        <marker id="nst" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill={N}/></marker>
+      </defs>
+      <polygon points="100,10 180,168 20,168" fill="none" stroke={N} strokeWidth="3"/>
+      <polygon points="100,16 174,162 26,162" fill="url(#gt)"/>
+      <line x1="20" y1="184" x2="180" y2="184" stroke={O} strokeWidth="1.5" markerEnd="url(#oet)" markerStart="url(#ost)"/>
+      <line x1="20" y1="175" x2="20" y2="193" stroke={O} strokeWidth="1"/>
+      <line x1="180" y1="175" x2="180" y2="193" stroke={O} strokeWidth="1"/>
+      <text x="100" y="201" textAnchor="middle" fill={O} fontSize="11" fontFamily="Plus Jakarta Sans" fontWeight="700">{wL}</text>
+      <line x1="100" y1="10" x2="100" y2="168" stroke={N} strokeWidth="1" strokeDasharray="4 3"/>
+      <line x1="100" y1="10" x2="100" y2="168" stroke={N} strokeWidth="1.5" markerEnd="url(#net)" markerStart="url(#nst)"/>
+      <text x="116" y="93" fill={N} fontSize="11" fontFamily="Plus Jakarta Sans" fontWeight="700">{hL}</text>
+    </svg>
+  );
+
+  return(
+    <svg viewBox="0 0 200 200" width="190" height="190">
+      <rect x="18" y="18" width="164" height="164" rx="10" fill="#EBF2FB" stroke="#5B9EC9" strokeWidth="2" strokeDasharray="8 4"/>
+      <text x="100" y="85" textAnchor="middle" fill="#1B3872" fontSize="13" fontFamily="Plus Jakarta Sans" fontWeight="700">Custom Shape</text>
+      <text x="100" y="105" textAnchor="middle" fill="#5A6E87" fontSize="10" fontFamily="Plus Jakarta Sans">Enter bounding box:</text>
+      <text x="100" y="120" textAnchor="middle" fill="#5A6E87" fontSize="10" fontFamily="Plus Jakarta Sans">widest width + tallest height</text>
+      <text x="100" y="150" textAnchor="middle" fill="#8FA3BC" fontSize="9" fontFamily="Plus Jakarta Sans">Our team will confirm before cutting</text>
+    </svg>
+  );
+}
+
+// ── Reusable atoms ───────────────────────────────────
+function FG({title,hint,children}){
+  return <div className="fg">
+    {title&&<div className="fg-title">{title}</div>}
+    {hint&&<div className="fg-hint">{hint}</div>}
+    {children}
+  </div>;
+}
+function InfoBox({children}){return <div className="info"><span>ℹ️</span><span>{children}</span></div>;}
+function WarnBox({children}){return <div className="warn"><span>⚠️</span><span>{children}</span></div>;}
+function Lbl({children,req}){return <div className="lbl">{children}{req&&<span style={{color:"#DC2626"}}> *</span>}</div>;}
+function Inp({value,onChange,placeholder,type="text",min,max}){
+  return <input className="inp" type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} min={min} max={max}/>;
+}
+function Sel({value,onChange,options}){
+  return <div className="sel-wrap"><select className="inp-sel" value={value} onChange={e=>onChange(e.target.value)}>
+    {options.map(([v,l])=><option key={v} value={v}>{l}</option>)}
+  </select></div>;
+}
+function PRow({label,detail,value,color}){
+  return <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",borderBottom:"1px solid #D8E4F0",fontSize:13.5}}>
+    <div><div style={{color:color||"#1A2638"}}>{label}</div>{detail&&<div style={{fontSize:11,color:"#8FA3BC"}}>{detail}</div>}</div>
+    <div style={{color:color||"#1A2638",fontWeight:600}}>{value}</div>
+  </div>;
+}
+
+// ── Dots progress bar ────────────────────────────────
+function Dots({step,total}){
+  return <div style={{display:"flex",gap:5,marginBottom:16}}>
+    {Array.from({length:total}).map((_,i)=>(
+      <div key={i} style={{height:4,borderRadius:2,transition:"all 0.3s",
+        width:i<step?20:i===step?28:5,
+        background:i<step?"#1E7E4E":i===step?"#1B3872":"#D8E4F0"}}/>
+    ))}
+  </div>;
+}
+
+// ── App ──────────────────────────────────────────────
+const SAFETY_LOCS=["door","lowlevel","overhead","shower"];
+const TOTAL=9;
+
+function App(){
+  const [step,setStep]=useState(0);
+  const [busy,setBusy]=useState(false);
+  const [order,setOrder]=useState({
+    customerType:null,shape:null,w:"",h:"",
+    location:null,glazing:null,spec:"float",
+    gas:"argon",spacer:"warmEdge",spacerColor:"black",cavity:"16",
+    barsH:0,barsV:0,qty:1,delivery:"delivery",
+    addr:{line1:"",line2:"",city:"",county:"",postcode:""},
+    name:"",email:"",phone:"",
+    agreed:new Array(8).fill(false),ref:""
+  });
+
+  const upd=(k,v)=>setOrder(o=>({...o,[k]:v}));
+  const nav=n=>setStep(s=>Math.min(Math.max(s+n,0),TOTAL-1));
+  const needsSafety=SAFETY_LOCS.includes(order.location);
+  const isC=order.shape==="circle";
+  const p=price(order,order.qty);
+
+  const DISCLAIMERS=[
+    {t:"Non-Refundable Custom Orders",b:"All custom-made glass orders are non-refundable once production begins. Please ensure all measurements and specifications are correct before submitting."},
+    {t:"Measurement Accuracy is Your Responsibility",b:"The Smashing Glass Company accepts no liability for glass ordered to incorrect measurements. We strongly recommend double-checking all dimensions before submitting."},
+    {t:"Professional Installation Recommended",b:"We recommend professional installation of all glass products. Incorrect installation may void any guarantee and could present a safety hazard."},
+    {t:"Lead Times are Estimates",b:"Standard production lead time is 5–10 working days. During busy periods this may be extended. Lead times are estimates only, not guarantees."},
+    {t:"Delivery Damage — Report Within 24 Hours",b:"Any damage to goods must be reported within 24 hours of delivery with photographic evidence. Claims after this period cannot be processed."},
+    {t:"Colour & Dimensional Tolerances",b:"A manufacturing tolerance of ±2mm applies to all dimensions. Spacer bar colours and glass tints may differ slightly from on-screen representations."},
+    {t:"Building Regulations Compliance",b:"It is the customer's responsibility to ensure the glass ordered complies with applicable Building Regulations for its intended installation location."},
+    {t:"Prices Include VAT — Delivery Quoted Separately",b:"All prices include VAT at 20%. Delivery charges are quoted separately and confirmed before your order is finalised. Prices valid for 30 days."},
+  ];
+  const allAgreed=order.agreed.every(Boolean);
+
+  const stepOk=[
+    ()=>!!order.customerType,
+    ()=>{
+      if(!order.shape)return false;
+      const wn=Number(order.w);
+      if(isC)return wn>=200&&wn<=3000;
+      return wn>=200&&wn<=3000&&Number(order.h)>=200&&Number(order.h)<=3000;
+    },
+    ()=>!!order.location,
+    ()=>!!order.glazing&&!!order.spec,
+    ()=>true,
+    ()=>!!p,
+    ()=>{
+      if(order.delivery==="collection")return !!order.name&&!!order.email&&!!order.phone;
+      return !!order.addr.line1&&!!order.addr.city&&!!order.addr.postcode&&!!order.name&&!!order.email&&!!order.phone;
+    },
+    ()=>allAgreed,
+  ];
+  const ok=stepOk[step]?.()?? true;
+
+  async function submit(){
+    setBusy(true);
+    const ref="SGC-"+Date.now().toString(36).toUpperCase().slice(-6);
+    const dims=isC?`Diameter: ${order.w}mm`:`Width: ${order.w}mm × Height: ${order.h}mm`;
+    const delivStr=order.delivery==="collection"
+      ?"Customer collecting from "+CFG.address
+      :[order.addr.line1,order.addr.line2,order.addr.city,order.addr.county,order.addr.postcode].filter(Boolean).join(", ");
+    const body={
+      _subject:`New Glass Order ${ref} — ${order.name}`,
+      _template:"table",
+      "Order Reference":ref,
+      "Date":new Date().toLocaleDateString("en-GB",{weekday:"long",year:"numeric",month:"long",day:"numeric"}),
+      "─ CUSTOMER ─":"",
+      "Name":order.name,
+      "Email":order.email,
+      "Phone":order.phone,
+      "Customer Type":order.customerType,
+      "─ GLASS SPECIFICATION ─":"",
+      "Shape":order.shape,
+      "Dimensions":dims,
+      "Installation Location":order.location,
+      "Safety Glass Required":needsSafety?"YES — required by Building Regs":"No",
+      "Glazing Type":order.glazing+" glazing",
+      "Glass Specification":order.spec,
+      "Gas Fill":order.glazing!=="single"?order.gas:"N/A — single glazing",
+      "Spacer Material":order.glazing!=="single"?order.spacer:"N/A — single glazing",
+      "Spacer Colour":order.glazing!=="single"?order.spacerColor:"N/A — single glazing",
+      "Cavity Width":order.glazing!=="single"?order.cavity+"mm":"N/A — single glazing",
+      "Georgian Bars":order.barsH+order.barsV>0?order.barsH+" horizontal, "+order.barsV+" vertical":"None",
+      "─ PRICING ─":"",
+      "Quantity":order.qty,
+      "Area (per unit)":p?p.sqm+"m²":"—",
+      "Unit Price (ex. VAT)":p?gbp(p.unitEx):"—",
+      "Unit Price (inc. VAT)":p?gbp(p.unitInc):"—",
+      "Volume Discount":p&&p.disc>0?p.disc+"%":"None",
+      "Subtotal (ex. VAT)":p?gbp(p.totEx):"—",
+      "VAT (20%)":p?gbp(p.vat):"—",
+      "TOTAL (inc. VAT)":p?gbp(p.totInc):"—",
+      "─ DELIVERY ─":"",
+      "Delivery / Collection":delivStr,
+      "Disclaimers Accepted":"All 8 disclaimers accepted",
+      "─ NEXT STEPS ─":"Call customer to confirm measurements, discuss delivery, and arrange payment."
+    };
+    try{
+      await fetch("https://formsubmit.co/ajax/"+ADMIN_EMAIL,{
+        method:"POST",
+        headers:{"Content-Type":"application/json",Accept:"application/json"},
+        body:JSON.stringify(body)
+      });
+    }catch(_){}
+    upd("ref",ref);
+    setBusy(false);
+    setStep(TOTAL-1);
+  }
+
+  function NavBar({onNext,label,disabled}){
+    return <div>
+      <Dots step={step} total={TOTAL}/>
+      <div style={{display:"flex",gap:10}}>
+        {step>0&&<button className="btn-sec" style={{flex:1}} onClick={()=>nav(-1)}>← Back</button>}
+        <button className="btn-pri" style={{flex:2}} onClick={onNext||(()=>nav(1))} disabled={!!disabled}>
+          {label||"Continue →"}
+        </button>
+      </div>
+    </div>;
+  }
+
+  function Sidebar(){
+    return <div>
+      <div className="fg" style={{textAlign:"center",marginBottom:12}}>
+        <div style={{fontSize:11,fontWeight:700,color:"#1B3872",textTransform:"uppercase",letterSpacing:"1px",marginBottom:12}}>Glass Preview</div>
+        <Diagram shape={order.shape||"rect"} w={order.w} h={isC?order.w:order.h}/>
+        <div style={{marginTop:8,display:"flex",gap:6,justifyContent:"center",flexWrap:"wrap"}}>
+          {order.shape&&<span style={{background:"#EBF2FB",color:"#1B3872",padding:"2px 8px",borderRadius:20,fontWeight:700,fontSize:11}}>{order.shape}</span>}
+          {order.glazing&&<span style={{background:"#EFF5FF",color:"#1B3872",padding:"2px 8px",borderRadius:20,fontWeight:700,fontSize:11}}>{order.glazing}</span>}
+        </div>
+      </div>
+      <div className="fg">
+        <div style={{fontSize:11,fontWeight:700,color:"#1B3872",textTransform:"uppercase",letterSpacing:"1px",marginBottom:12}}>Summary</div>
+        {[
+          ["Type",order.customerType||"—"],
+          ["Shape",order.shape||"—"],
+          ["Size",isC&&order.w?`Ø ${order.w}mm`:order.w&&order.h?`${order.w}×${order.h}mm`:"—"],
+          ["Location",order.location||"—"],
+          ["Glazing",order.glazing||"—"],
+          ["Spec",order.spec],
+          order.glazing!=="single"?["Gas",order.gas]:null,
+          order.glazing!=="single"?["Spacer",order.spacer]:null,
+          ["Qty",order.qty],
+        ].filter(Boolean).map(([k,v])=>(
+          <div key={k} style={{display:"flex",justifyContent:"space-between",padding:"5px 0",borderBottom:"1px solid #D8E4F0",fontSize:12.5}}>
+            <span style={{color:"#5A6E87"}}>{k}</span>
+            <span style={{color:"#1A2638",fontWeight:600,textTransform:"capitalize"}}>{String(v)}</span>
+          </div>
+        ))}
+        {p&&<div style={{marginTop:14,paddingTop:14,borderTop:"2px solid #1B3872"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
+            <div>
+              <div style={{fontSize:11,fontWeight:700,color:"#1B3872",textTransform:"uppercase",letterSpacing:"0.5px"}}>Total (inc. VAT)</div>
+              <div style={{fontSize:11,color:"#8FA3BC",marginTop:2}}>Delivery quoted separately</div>
+            </div>
+            <div style={{fontSize:24,fontWeight:800,color:"#E8560A"}}>{gbp(p.totInc)}</div>
+          </div>
+          {p.disc>0&&<div style={{marginTop:8,background:"#EAF7F0",border:"1px solid #1E7E4E",borderRadius:20,padding:"3px 10px",fontSize:11,color:"#1E7E4E",fontWeight:700,display:"inline-block"}}>{p.disc}% volume discount ✓</div>}
+        </div>}
+      </div>
+    </div>;
+  }
+
+  const isWide=step>0&&step<TOTAL-1;
+
+  return <div style={{minHeight:"100vh",background:"#F0F4F9"}}>
+
+    {/* Header */}
+    <div style={{background:"#1B3872",padding:"13px 24px",display:"flex",justifyContent:"space-between",alignItems:"center",boxShadow:"0 2px 12px rgba(27,56,114,0.2)"}}>
+      <div style={{display:"flex",alignItems:"center",gap:10}}>
+        <div style={{width:34,height:34,background:"#E8560A",borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>🔷</div>
+        <div>
+          <div style={{fontSize:14,fontWeight:800,color:"#fff",letterSpacing:"-0.3px"}}>{CFG.company}</div>
+          <div style={{fontSize:9.5,color:"rgba(255,255,255,0.5)",letterSpacing:"1px",textTransform:"uppercase"}}>Online Glass Order Configurator</div>
+        </div>
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:16}}>
+        {step<TOTAL-1&&<div style={{fontSize:11,color:"rgba(255,255,255,0.45)"}}>Step {step+1} of {TOTAL}</div>}
+        <a href={"tel:"+CFG.phone} style={{fontSize:13,color:"#A8C8E8",textDecoration:"none",fontWeight:600}}>📞 {CFG.phone}</a>
+      </div>
+    </div>
+
+    {/* Trust bar */}
+    <div style={{background:"#E8560A",padding:"7px 24px",display:"flex",gap:20,justifyContent:"center",flexWrap:"wrap"}}>
+      {["BS EN1279 Certified","24hr Emergency Service","Nottingham's Largest Glass Co.","5–10 Day Lead Time"].map(t=>(
+        <div key={t} style={{fontSize:11,color:"#fff",fontWeight:600}}>✓ {t}</div>
+      ))}
+    </div>
+
+    {/* Main */}
+    <div style={{
+      ...(isWide?{display:"grid",gridTemplateColumns:"1fr 300px",gap:24}:{}),
+      maxWidth:step===TOTAL-1?"580px":"940px",
+      margin:"0 auto",padding:"28px 18px 80px",alignItems:"start"
+    }}>
+      <div>
+
+        {/* ── Step 0: Customer Type ── */}
+        {step===0&&<div>
+          <div style={{marginBottom:22}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#E8560A",textTransform:"uppercase",letterSpacing:"1.5px",marginBottom:5}}>Step 1 of {TOTAL}</div>
+            <h2 style={{fontSize:"clamp(18px,3vw,24px)",fontWeight:800,color:"#1B3872",marginBottom:5}}>Who are you ordering for?</h2>
+            <p style={{fontSize:13.5,color:"#5A6E87"}}>Select below so we can tailor your experience.</p>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:22}}>
+            {[
+              {id:"trade",icon:"💼",label:"Trade Professional",desc:"Builders, contractors & glazing professionals",perks:["Volume discounts","Trade account options","Priority scheduling","Dedicated support"]},
+              {id:"homeowner",icon:"🏠",label:"Homeowner",desc:"Residential & DIY customers",perks:["Step-by-step guidance","Live pricing","Measurement guides","Expert team on hand"]},
+            ].map(ct=>(
+              <div key={ct.id} className={"card"+(order.customerType===ct.id?" sel":"")} style={{padding:20,cursor:"pointer"}} onClick={()=>upd("customerType",ct.id)}>
+                <div style={{fontSize:28,marginBottom:8}}>{ct.icon}</div>
+                <div style={{fontSize:16,fontWeight:800,color:"#1B3872",marginBottom:4}}>{ct.label}</div>
+                <div style={{fontSize:12.5,color:"#5A6E87",marginBottom:10}}>{ct.desc}</div>
+                <ul style={{listStyle:"none"}}>{ct.perks.map(pk=><li key={pk} style={{fontSize:12,color:"#5A6E87",padding:"2px 0",display:"flex",gap:6}}><span style={{color:"#1E7E4E",fontWeight:700}}>✓</span>{pk}</li>)}</ul>
+                {order.customerType===ct.id&&<div style={{marginTop:12,background:"#1B3872",color:"#fff",borderRadius:6,padding:"6px",textAlign:"center",fontSize:12,fontWeight:700}}>Selected ✓</div>}
+              </div>
+            ))}
+          </div>
+          <NavBar disabled={!ok}/>
+        </div>}
+
+        {/* ── Step 1: Shape + Dimensions ── */}
+        {step===1&&<div>
+          <div style={{marginBottom:22}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#E8560A",textTransform:"uppercase",letterSpacing:"1.5px",marginBottom:5}}>Step 2 of {TOTAL}</div>
+            <h2 style={{fontSize:"clamp(18px,3vw,24px)",fontWeight:800,color:"#1B3872",marginBottom:5}}>Shape & Measurements</h2>
+            <p style={{fontSize:13.5,color:"#5A6E87"}}>Select your shape first — a measurement guide appears showing exactly where to measure.</p>
+          </div>
+          <FG title="What shape is your glass?">
+            <div style={{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:8}}>
+              {[
+                {id:"rect",icon:"▬",label:"Rectangular",desc:"Most common"},
+                {id:"arched",icon:"⌒",label:"Arched Top",desc:"Arch at top"},
+                {id:"circle",icon:"○",label:"Circular",desc:"Round window"},
+                {id:"triangle",icon:"△",label:"Triangular",desc:"Apex window"},
+                {id:"custom",icon:"✦",label:"Custom",desc:"Any other shape"},
+              ].map(sh=>(
+                <div key={sh.id} className={"card"+(order.shape===sh.id?" sel":"")} style={{padding:"12px 6px",cursor:"pointer",textAlign:"center",borderRadius:10}} onClick={()=>upd("shape",sh.id)}>
+                  <div style={{fontSize:20,marginBottom:5,color:order.shape===sh.id?"#1B3872":"#5A6E87"}}>{sh.icon}</div>
+                  <div style={{fontSize:12,fontWeight:700,color:order.shape===sh.id?"#1B3872":"#1A2638"}}>{sh.label}</div>
+                  <div style={{fontSize:10,color:"#8FA3BC",marginTop:2}}>{sh.desc}</div>
+                </div>
+              ))}
+            </div>
+          </FG>
+
+          {order.shape&&<div className="fg">
+            <div className="fg-title" style={{marginBottom:4}}>{isC?"Enter the diameter":"Enter your measurements"}</div>
+            <div className="fg-hint">{isC?"Measure the full diameter of the glass in millimetres (mm).":"Measure the glass itself, not the window frame. Min 200mm · Max 3000mm · Tolerance ±2mm"}</div>
+            <div style={{display:"flex",gap:20,alignItems:"flex-start",flexWrap:"wrap"}}>
+              <div style={{flexShrink:0}}>
+                <Diagram shape={order.shape} w={order.w} h={isC?order.w:order.h}/>
+                <div style={{fontSize:10,color:"#8FA3BC",textAlign:"center",marginTop:4,fontStyle:"italic",maxWidth:190}}>
+                  {order.shape==="rect"&&"Measure glass — not the frame or beading"}
+                  {order.shape==="arched"&&"Include the full arch in your height measurement"}
+                  {order.shape==="circle"&&"One measurement only — full diameter"}
+                  {order.shape==="triangle"&&"Widest base & full vertical height"}
+                  {order.shape==="custom"&&"Enter bounding box: widest width & tallest height"}
+                </div>
+              </div>
+              <div style={{flex:1,minWidth:150}}>
+                <WarnBox>Measurement accuracy is your responsibility. Custom orders cannot be refunded once production begins.</WarnBox>
+                {isC?(
+                  <div>
+                    <Lbl req>Diameter (mm)</Lbl>
+                    <Inp type="number" value={order.w} onChange={v=>upd("w",v)} placeholder="e.g. 600" min={200} max={3000}/>
+                    <div style={{fontSize:11,color:"#8FA3BC",marginTop:4}}>Min 200mm · Max 3000mm</div>
+                  </div>
+                ):(
+                  <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                    <div>
+                      <Lbl req>{order.shape==="triangle"?"Base Width (mm)":"Width (mm)"}</Lbl>
+                      <Inp type="number" value={order.w} onChange={v=>upd("w",v)} placeholder="e.g. 1000" min={200} max={3000}/>
+                    </div>
+                    <div>
+                      <Lbl req>{order.shape==="arched"?"Total Height incl. arch (mm)":order.shape==="triangle"?"Vertical Height (mm)":"Height (mm)"}</Lbl>
+                      <Inp type="number" value={order.h} onChange={v=>upd("h",v)} placeholder="e.g. 1200" min={200} max={3000}/>
+                    </div>
+                    {Number(order.w)>=200&&Number(order.h)>=200&&(
+                      <div style={{background:"#EBF2FB",borderRadius:8,padding:"10px 12px",display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+                        {[["Width",order.w+"mm"],["Height",order.h+"mm"],["Area",((Number(order.w)/1000)*(Number(order.h)/1000)).toFixed(3)+"m²"],["Tolerance","±2mm"]].map(([l,v])=>(
+                          <div key={l}><div style={{fontSize:10,color:"#8FA3BC",textTransform:"uppercase"}}>{l}</div><div style={{fontSize:13,fontWeight:700,color:"#1B3872"}}>{v}</div></div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>}
+          {order.shape==="custom"&&<InfoBox>For custom shapes, enter the bounding box dimensions. Our team will call to confirm the exact shape and measurements before cutting.</InfoBox>}
+          <NavBar disabled={!ok}/>
+        </div>}
+
+        {/* ── Step 2: Location ── */}
+        {step===2&&<div>
+          <div style={{marginBottom:22}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#E8560A",textTransform:"uppercase",letterSpacing:"1.5px",marginBottom:5}}>Step 3 of {TOTAL}</div>
+            <h2 style={{fontSize:"clamp(18px,3vw,24px)",fontWeight:800,color:"#1B3872",marginBottom:5}}>Installation Location</h2>
+            <p style={{fontSize:13.5,color:"#5A6E87"}}>Where will this glass be installed? This determines whether safety glass is legally required.</p>
+          </div>
+          <InfoBox>Building Regulations (Document K) require toughened or laminated safety glass in certain locations — doors, low-level windows, overhead glazing, and wet areas.</InfoBox>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:12}}>
+            {[
+              {id:"window",icon:"🪟",label:"Standard Window",desc:"Wall-mounted, sill above 800mm"},
+              {id:"door",icon:"🚪",label:"Door / Door Panel",desc:"In or adjacent to any door"},
+              {id:"lowlevel",icon:"⬇️",label:"Low-Level Window",desc:"Sill below 800mm from floor"},
+              {id:"overhead",icon:"☀️",label:"Overhead / Rooflight",desc:"Skylight, roof window, overhead"},
+              {id:"shower",icon:"🚿",label:"Shower / Wet Area",desc:"Shower screen, wet room, bathroom"},
+              {id:"other",icon:"❓",label:"Other / Not Sure",desc:"We'll advise the right specification"},
+            ].map(loc=>(
+              <div key={loc.id} className={"card"+(order.location===loc.id?" sel":"")} style={{padding:14,cursor:"pointer",borderRadius:10}} onClick={()=>upd("location",loc.id)}>
+                <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
+                  <span style={{fontSize:18}}>{loc.icon}</span>
+                  <div>
+                    <div style={{fontSize:13,fontWeight:700,color:order.location===loc.id?"#1B3872":"#1A2638",marginBottom:2}}>{loc.label}</div>
+                    <div style={{fontSize:11.5,color:"#5A6E87"}}>{loc.desc}</div>
+                  </div>
+                  {order.location===loc.id&&<span style={{marginLeft:"auto",color:"#1B3872",fontWeight:700}}>✓</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+          {needsSafety&&<WarnBox><strong>Safety glass is legally required</strong> for your selected location. Please choose Toughened or Laminated glass on the next screen.</WarnBox>}
+          <NavBar disabled={!ok}/>
+        </div>}
+
+        {/* ── Step 3: Glass Spec ── */}
+        {step===3&&<div>
+          <div style={{marginBottom:22}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#E8560A",textTransform:"uppercase",letterSpacing:"1.5px",marginBottom:5}}>Step 4 of {TOTAL}</div>
+            <h2 style={{fontSize:"clamp(18px,3vw,24px)",fontWeight:800,color:"#1B3872",marginBottom:5}}>Glass Specification</h2>
+            <p style={{fontSize:13.5,color:"#5A6E87"}}>Choose glazing type, glass specification, and spacer bar details.</p>
+          </div>
+          {needsSafety&&<WarnBox><strong>Reminder:</strong> Toughened or laminated glass is required for your location by Building Regulations.</WarnBox>}
+
+          <FG title="Glazing Type" hint="How many panes make up the unit?">
+            <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>
+              {[
+                {id:"single",label:"Single Glazing",badge:null,desc:"4–6mm · Internal only",bullets:["Outbuildings","Greenhouses","Partitions"]},
+                {id:"double",label:"Double Glazing",badge:"Most Popular",desc:"24mm sealed unit",bullets:["Energy rated A–C","Noise reduction","Meets building regs"]},
+                {id:"triple",label:"Triple Glazing",badge:"Premium",desc:"36mm sealed unit",bullets:["Max insulation","Superior acoustic","Passive house spec"]},
+              ].map(gl=>(
+                <div key={gl.id} className={"card"+(order.glazing===gl.id?" sel":"")} style={{padding:14,cursor:"pointer",borderRadius:10,background:order.glazing===gl.id?"#1B3872":"#fff"}} onClick={()=>upd("glazing",gl.id)}>
+                  {gl.badge&&<div style={{background:order.glazing===gl.id?"#E8560A":"#EFF5FF",color:order.glazing===gl.id?"#fff":"#1B3872",borderRadius:20,padding:"2px 8px",fontSize:10,fontWeight:700,display:"inline-block",marginBottom:7}}>{gl.badge}</div>}
+                  <div style={{fontSize:13,fontWeight:800,color:order.glazing===gl.id?"#fff":"#1B3872",marginBottom:2}}>{gl.label}</div>
+                  <div style={{fontSize:11,color:order.glazing===gl.id?"rgba(255,255,255,0.7)":"#8FA3BC",marginBottom:7}}>{gl.desc}</div>
+                  <ul style={{listStyle:"none"}}>{gl.bullets.map(b=><li key={b} style={{fontSize:11,color:order.glazing===gl.id?"rgba(255,255,255,0.75)":"#5A6E87",padding:"2px 0"}}>✓ {b}</li>)}</ul>
+                </div>
+              ))}
+            </div>
+          </FG>
+
+          {order.glazing&&<FG title="Glass Type" hint="The manufacturing process and coating">
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              {[
+                {id:"float",label:"Float Glass",desc:"Standard clear glass. Most economical, excellent clarity."},
+                {id:"softcoat",label:"Soft Coat (Low-E)",desc:"Energy-saving coating. Superior thermal performance."},
+                {id:"toughened",label:"Toughened Safety",desc:"5× stronger. Shatters safely. Required in some locations."},
+                {id:"laminated",label:"Laminated Safety",desc:"Holds together when broken. Maximum security."},
+                {id:"pattern",label:"Pattern / Obscure",desc:"Textured for privacy. Various patterns available."},
+              ].map(sp=>(
+                <div key={sp.id} className={"card"+(order.spec===sp.id?" sel":"")} style={{padding:12,cursor:needsSafety&&sp.id==="float"?"not-allowed":"pointer",borderRadius:10,opacity:needsSafety&&sp.id==="float"?0.3:1}} onClick={()=>{if(!(needsSafety&&sp.id==="float"))upd("spec",sp.id);}}>
+                  <div style={{fontSize:13,fontWeight:700,color:order.spec===sp.id?"#1B3872":"#1A2638",marginBottom:2}}>{sp.label}</div>
+                  <div style={{fontSize:11.5,color:"#5A6E87"}}>{sp.desc}</div>
+                </div>
+              ))}
+            </div>
+          </FG>}
+
+          {order.glazing&&order.glazing!=="single"&&<FG title="Spacer Bar & Gas Fill" hint="The internal components creating the insulating cavity">
+            <InfoBox>Warm Edge spacers reduce heat loss at the edge. Argon gas improves thermal efficiency. These are our recommended defaults.</InfoBox>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}>
+              <div><Lbl>Spacer Colour</Lbl><Sel value={order.spacerColor} onChange={v=>upd("spacerColor",v)} options={[["black","Black (most popular)"],["white","White"],["silver","Silver / Aluminium"],["gold","Gold / Bronze"]]}/></div>
+              <div><Lbl>Spacer Material</Lbl><Sel value={order.spacer} onChange={v=>upd("spacer",v)} options={[["warmEdge","Warm Edge (recommended)"],["aluminium","Aluminium (standard)"],["stainlessSteel","Stainless Steel (premium)"],["composite","Composite (advanced)"]]}/></div>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+              <div><Lbl>Cavity Width</Lbl><Sel value={order.cavity} onChange={v=>upd("cavity",v)} options={[["12","12mm"],["14","14mm (optimal for Low-E)"],["16","16mm (standard)"],["20","20mm"],["24","24mm"]]}/></div>
+              <div><Lbl>Gas Fill</Lbl><Sel value={order.gas} onChange={v=>upd("gas",v)} options={[["air","Air (standard)"],["argon","Argon (recommended)"],["krypton","Krypton (premium)"]]}/></div>
+            </div>
+          </FG>}
+          <NavBar disabled={!ok}/>
+        </div>}
+
+        {/* ── Step 4: Extras ── */}
+        {step===4&&<div>
+          <div style={{marginBottom:22}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#E8560A",textTransform:"uppercase",letterSpacing:"1.5px",marginBottom:5}}>Step 5 of {TOTAL}</div>
+            <h2 style={{fontSize:"clamp(18px,3vw,24px)",fontWeight:800,color:"#1B3872",marginBottom:5}}>Optional Extras</h2>
+            <p style={{fontSize:13.5,color:"#5A6E87"}}>Add Georgian bars for a traditional look, or skip this step.</p>
+          </div>
+          <FG title="Georgian Bars" hint="Decorative internal bars replicating a traditional divided-light window">
+            <InfoBox>Sit inside the sealed unit cavity. Available in white or wood effect, 18mm or 25mm width. Positioned at equal intervals.</InfoBox>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20,marginBottom:12}}>
+              {[{key:"barsH",label:"Horizontal Bars",hint:"Run across the width"},{key:"barsV",label:"Vertical Bars",hint:"Run down the height"}].map(br=>(
+                <div key={br.key}>
+                  <Lbl>{br.label}</Lbl>
+                  <div style={{fontSize:11.5,color:"#8FA3BC",marginBottom:10}}>{br.hint}</div>
+                  <div style={{display:"flex",gap:6}}>
+                    {[0,1,2,3,4,5].map(n=>(
+                      <button key={n} onClick={()=>upd(br.key,n)}
+                        style={{width:36,height:36,borderRadius:8,fontWeight:700,fontSize:14,cursor:"pointer",transition:"all 0.15s",
+                          background:order[br.key]===n?"#1B3872":"#FAFCFF",
+                          border:`2px solid ${order[br.key]===n?"#1B3872":"#D8E4F0"}`,
+                          color:order[br.key]===n?"#fff":"#5A6E87"}}>{n}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {(order.barsH>0||order.barsV>0)&&<div style={{background:"#EBF2FB",borderRadius:8,padding:"10px 14px",fontSize:13,color:"#1B3872",fontWeight:600}}>
+              {order.barsH+order.barsV} bar{order.barsH+order.barsV!==1?"s":""} added · {gbp((order.barsH+order.barsV)*RATES.bar)} ex. VAT
+            </div>}
+          </FG>
+          <NavBar/>
+        </div>}
+
+        {/* ── Step 5: Quote ── */}
+        {step===5&&<div>
+          <div style={{marginBottom:22}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#E8560A",textTransform:"uppercase",letterSpacing:"1.5px",marginBottom:5}}>Step 6 of {TOTAL}</div>
+            <h2 style={{fontSize:"clamp(18px,3vw,24px)",fontWeight:800,color:"#1B3872",marginBottom:5}}>Your Price</h2>
+            <p style={{fontSize:13.5,color:"#5A6E87"}}>Live pricing based on your specification. Adjust quantity to unlock volume discounts.</p>
+          </div>
+          {p?(
+            <>
+              <FG title="Quantity" hint="All units to the same specification and dimensions">
+                <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:12}}>
+                  <button onClick={()=>upd("qty",Math.max(1,order.qty-1))} style={{width:40,height:40,borderRadius:8,background:"#FAFCFF",border:"1.5px solid #D8E4F0",color:"#1A2638",fontSize:24,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>−</button>
+                  <span style={{fontSize:24,fontWeight:800,color:"#1B3872",minWidth:32,textAlign:"center"}}>{order.qty}</span>
+                  <button onClick={()=>upd("qty",order.qty+1)} style={{width:40,height:40,borderRadius:8,background:"#FAFCFF",border:"1.5px solid #D8E4F0",color:"#1A2638",fontSize:24,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>+</button>
+                </div>
+                <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
+                  {DISC.map(dt=>(
+                    <div key={dt.min} style={{padding:"4px 11px",borderRadius:20,fontSize:11.5,fontWeight:600,
+                      background:order.qty>=dt.min?"#EAF7F0":"#F4F7FA",
+                      border:`1px solid ${order.qty>=dt.min?"#1E7E4E":"#D8E4F0"}`,
+                      color:order.qty>=dt.min?"#1E7E4E":"#8FA3BC"}}>
+                      {dt.min}+ units: {dt.pct}% off
+                    </div>
+                  ))}
+                </div>
+              </FG>
+              <FG title="Price Breakdown" hint="All prices include VAT at 20%">
+                <PRow label={`Base glass — ${order.glazing} glazing`} detail={`${isC?"Ø ":""}${order.w}${isC?"":`×${order.h}`}mm · ${p.sqm}m²`} value={gbp(Math.max((Number(order.w)/1000)*(Number(isC?order.w:order.h)/1000)*RATES.glazing[order.glazing],RATES.min)*1.2)}/>
+                {order.spec!=="float"&&<PRow label={`Glass type: ${order.spec}`} value={gbp((Number(order.w)/1000)*(Number(isC?order.w:order.h)/1000)*RATES.spec[order.spec]*1.2)}/>}
+                {order.glazing!=="single"&&order.gas!=="air"&&<PRow label={`Gas fill: ${order.gas}`} value={gbp((Number(order.w)/1000)*(Number(isC?order.w:order.h)/1000)*RATES.gas[order.gas]*1.2)}/>}
+                {order.glazing!=="single"&&order.spacer!=="aluminium"&&<PRow label={`Spacer: ${order.spacer}`} value={gbp((Number(order.w)/1000)*(Number(isC?order.w:order.h)/1000)*RATES.spacer[order.spacer]*1.2)}/>}
+                {(order.barsH+order.barsV)>0&&<PRow label={`Georgian bars ×${order.barsH+order.barsV}`} value={gbp((order.barsH+order.barsV)*RATES.bar*1.2)}/>}
+                <PRow label="Unit price (inc. VAT)" value={gbp(p.unitInc)} color="#5A6E87"/>
+                {order.qty>1&&<PRow label={`× ${order.qty} units`} value={gbp(p.subEx*1.2)} color="#5A6E87"/>}
+                {p.disc>0&&<PRow label={`${p.disc}% volume discount`} value={`−${gbp(p.saveEx*1.2)}`} color="#1E7E4E"/>}
+                <PRow label="Subtotal (ex. VAT)" value={gbp(p.totEx)} color="#8FA3BC"/>
+                <PRow label="VAT @ 20%" value={gbp(p.vat)} color="#8FA3BC"/>
+                <div style={{paddingTop:14,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <div>
+                    <div style={{fontSize:17,fontWeight:800,color:"#1B3872"}}>Total (inc. VAT)</div>
+                    <div style={{fontSize:11,color:"#8FA3BC"}}>Delivery quoted separately</div>
+                  </div>
+                  <div style={{fontSize:30,fontWeight:800,color:"#E8560A"}}>{gbp(p.totInc)}</div>
+                </div>
+              </FG>
+              <div className="info" style={{marginTop:12}}>
+                <span>📞</span>
+                <span>After submitting, our team will call you to confirm measurements, discuss delivery, and arrange payment. No money is taken today.</span>
+              </div>
+            </>
+          ):<WarnBox>Please complete all previous steps to see your live price.</WarnBox>}
+          <NavBar disabled={!ok}/>
+        </div>}
+
+        {/* ── Step 6: Contact & Delivery ── */}
+        {step===6&&<div>
+          <div style={{marginBottom:22}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#E8560A",textTransform:"uppercase",letterSpacing:"1.5px",marginBottom:5}}>Step 7 of {TOTAL}</div>
+            <h2 style={{fontSize:"clamp(18px,3vw,24px)",fontWeight:800,color:"#1B3872",marginBottom:5}}>Delivery & Your Details</h2>
+            <p style={{fontSize:13.5,color:"#5A6E87"}}>Tell us how you'd like to receive your order and provide your contact details.</p>
+          </div>
+          <FG title="How would you like to receive your glass?">
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+              {[
+                {id:"delivery",icon:"🚚",label:"Home Delivery",desc:"We deliver directly to your address"},
+                {id:"collection",icon:"🏭",label:"Click & Collect",desc:CFG.address},
+              ].map(dt=>(
+                <div key={dt.id} className={"card"+(order.delivery===dt.id?" sel":"")} style={{padding:14,cursor:"pointer",borderRadius:10}} onClick={()=>upd("delivery",dt.id)}>
+                  <div style={{fontSize:20,marginBottom:6}}>{dt.icon}</div>
+                  <div style={{fontSize:13,fontWeight:700,color:order.delivery===dt.id?"#1B3872":"#1A2638",marginBottom:3}}>{dt.label}</div>
+                  <div style={{fontSize:11.5,color:"#5A6E87"}}>{dt.desc}</div>
+                </div>
+              ))}
+            </div>
+          </FG>
+          {order.delivery==="delivery"&&<FG title="Delivery Address">
+            <div style={{display:"flex",flexDirection:"column",gap:10}}>
+              <div><Lbl req>Address Line 1</Lbl><Inp value={order.addr.line1} placeholder="House number and street name" onChange={v=>upd("addr",{...order.addr,line1:v})}/></div>
+              <div><Lbl>Address Line 2</Lbl><Inp value={order.addr.line2} placeholder="Flat, apartment, building (optional)" onChange={v=>upd("addr",{...order.addr,line2:v})}/></div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+                <div><Lbl req>Town / City</Lbl><Inp value={order.addr.city} placeholder="Nottingham" onChange={v=>upd("addr",{...order.addr,city:v})}/></div>
+                <div><Lbl>County</Lbl><Inp value={order.addr.county} placeholder="Nottinghamshire" onChange={v=>upd("addr",{...order.addr,county:v})}/></div>
+              </div>
+              <div style={{maxWidth:220}}><Lbl req>Postcode</Lbl><Inp value={order.addr.postcode} placeholder="NG1 1AA" onChange={v=>upd("addr",{...order.addr,postcode:v.toUpperCase()})}/></div>
+            </div>
+          </FG>}
+          <FG title="Your Contact Details">
+            <InfoBox>We'll use these details to call you and confirm your order.</InfoBox>
+            <div style={{display:"flex",flexDirection:"column",gap:10}}>
+              <div><Lbl req>Full Name</Lbl><Inp value={order.name} placeholder="John Smith" onChange={v=>upd("name",v)}/></div>
+              <div>
+                <Lbl req>Email Address</Lbl>
+                <Inp value={order.email} placeholder="john@example.com" type="email" onChange={v=>upd("email",v)}/>
+                <div style={{fontSize:11,color:"#8FA3BC",marginTop:3}}>Order summary will be sent here</div>
+              </div>
+              <div>
+                <Lbl req>Phone Number</Lbl>
+                <Inp value={order.phone} placeholder="+44 7700 900000" type="tel" onChange={v=>upd("phone",v)}/>
+                <div style={{fontSize:11,color:"#8FA3BC",marginTop:3}}>We'll call to confirm your order</div>
+              </div>
+            </div>
+          </FG>
+          <NavBar disabled={!ok}/>
+        </div>}
+
+        {/* ── Step 7: Disclaimers ── */}
+        {step===7&&<div>
+          <div style={{marginBottom:22}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#E8560A",textTransform:"uppercase",letterSpacing:"1.5px",marginBottom:5}}>Step 8 of {TOTAL}</div>
+            <h2 style={{fontSize:"clamp(18px,3vw,24px)",fontWeight:800,color:"#1B3872",marginBottom:5}}>Terms & Disclaimers</h2>
+            <p style={{fontSize:13.5,color:"#5A6E87"}}>Please read and accept each term before submitting your order.</p>
+          </div>
+          <InfoBox>Custom glass is made to your exact specification. Please pay particular attention to the measurement and non-refundable order terms.</InfoBox>
+          <div style={{display:"flex",gap:10,marginBottom:12}}>
+            <button className="btn-pri" style={{flex:1,padding:10,fontSize:13}} onClick={()=>upd("agreed",new Array(8).fill(true))}>✓ Accept All {DISCLAIMERS.length} Terms</button>
+            <button className="btn-sec" style={{padding:"10px 14px",fontSize:13}} onClick={()=>upd("agreed",new Array(8).fill(false))}>Clear</button>
+          </div>
+          <div style={{fontSize:12.5,color:"#5A6E87",marginBottom:12}}>
+            <strong style={{color:"#1B3872"}}>{order.agreed.filter(Boolean).length}</strong> of {DISCLAIMERS.length} accepted
+            {allAgreed&&<span style={{color:"#1E7E4E",fontWeight:700,marginLeft:8}}>— all accepted ✓</span>}
+          </div>
+          {DISCLAIMERS.map((d,i)=>{
+            const chk=order.agreed[i];
+            return <div key={i} onClick={()=>{const n=[...order.agreed];n[i]=!n[i];upd("agreed",n);}}
+              style={{display:"flex",gap:12,alignItems:"flex-start",padding:"14px 16px",
+                background:chk?"#EAF7F0":"#fff",
+                border:`1.5px solid ${chk?"#1E7E4E":"#D8E4F0"}`,
+                borderRadius:10,cursor:"pointer",marginBottom:8,transition:"all 0.15s"}}>
+              <div style={{width:22,height:22,borderRadius:6,flexShrink:0,marginTop:1,
+                background:chk?"#1E7E4E":"#fff",
+                border:`2px solid ${chk?"#1E7E4E":"#D8E4F0"}`,
+                display:"flex",alignItems:"center",justifyContent:"center",
+                fontSize:12,color:"#fff",fontWeight:700,transition:"all 0.15s"}}>{chk?"✓":""}</div>
+              <div>
+                <div style={{fontSize:13,fontWeight:700,color:chk?"#1E7E4E":"#1A2638",marginBottom:3}}>{i+1}. {d.t}</div>
+                <div style={{fontSize:12.5,color:"#5A6E87",lineHeight:1.6}}>{d.b}</div>
+              </div>
+            </div>;
+          })}
+          <NavBar onNext={submit} label={busy?"Submitting…":"Submit Order →"} disabled={!allAgreed||busy}/>
+        </div>}
+
+        {/* ── Step 8: Confirmation ── */}
+        {step===8&&<div style={{textAlign:"center",padding:"20px 16px"}}>
+          <div style={{width:80,height:80,borderRadius:"50%",background:"#EAF7F0",border:"3px solid #1E7E4E",display:"flex",alignItems:"center",justifyContent:"center",fontSize:34,margin:"0 auto 20px"}}>✓</div>
+          <h1 style={{fontSize:26,fontWeight:800,color:"#1B3872",marginBottom:8}}>Order Request Submitted!</h1>
+          <p style={{color:"#5A6E87",fontSize:14,marginBottom:20,lineHeight:1.6}}>
+            Thank you, <strong style={{color:"#1A2638"}}>{order.name||"there"}</strong>. Your request has been received and our team will be in touch shortly.
+          </p>
+          <div style={{display:"inline-block",background:"#1B3872",color:"#fff",borderRadius:10,padding:"12px 28px",marginBottom:24}}>
+            <div style={{fontSize:11,opacity:0.6,letterSpacing:"1px",textTransform:"uppercase"}}>Your Order Reference</div>
+            <div style={{fontSize:22,fontWeight:800,fontFamily:"monospace",marginTop:2}}>{order.ref||"SGC-XXXXXX"}</div>
+          </div>
+          <div className="fg" style={{textAlign:"left",marginBottom:16}}>
+            <div style={{fontSize:14,fontWeight:700,color:"#1B3872",marginBottom:14}}>What happens next?</div>
+            {[
+              ["📧","Confirmation email",`A full order summary has been sent to ${order.email||"your email"}`],
+              ["📞","We'll call you","Our team will call you to confirm your measurements and discuss delivery options"],
+              ["💳","Arrange payment","We'll confirm the final price including delivery, then arrange payment"],
+              ["🏭","Into production","Once payment is confirmed your glass enters production — typically 5–10 working days"],
+              order.delivery==="collection"
+                ?["🏪","Ready to collect",`We'll call when your glass is ready at ${CFG.address}`]
+                :["🚚","Delivery","Delivered on your agreed date with tracking info sent the evening before"],
+            ].map(([icon,title,desc])=>(
+              <div key={title} style={{display:"flex",gap:12,padding:"11px 0",borderBottom:"1px solid #D8E4F0"}}>
+                <span style={{fontSize:18,flexShrink:0,marginTop:2}}>{icon}</span>
+                <div>
+                  <div style={{fontSize:13,fontWeight:700,color:"#1A2638",marginBottom:2}}>{title}</div>
+                  <div style={{fontSize:12.5,color:"#5A6E87"}}>{desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="info">
+            <span>📞</span>
+            <div style={{textAlign:"left"}}>
+              <div style={{fontSize:13,fontWeight:700,color:"#1B3872"}}>Questions about your order?</div>
+              <div style={{fontSize:12.5}}>Call <a href={"tel:"+CFG.phone} style={{color:"#E8560A",fontWeight:700,textDecoration:"none"}}>{CFG.phone}</a> — Mon–Fri 8am–5pm, 24hr emergency line available</div>
+            </div>
+          </div>
+        </div>}
+
+      </div>
+      {isWide&&<Sidebar/>}
+    </div>
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
